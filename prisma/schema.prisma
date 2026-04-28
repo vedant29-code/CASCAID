@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Need {
+  id              String   @id @default(uuid())
+  type            String   // Food, Water, Medical, Education, Shelter, Safety, Mental Health, Other
+  zoneId          String
+  zone            Zone     @relation(fields: [zoneId], references: [id])
+  urgency         String   // Needed Today, This Week, Ongoing Issue
+  severityScore   Int      @default(0) // Logic-calculated severity (0-100)
+  daysUnresolved  Int      @default(0)
+  description     String?
+  photoUrl        String?
+  voiceNoteUrl    String?
+  status          String   @default("active") // active, resolved
+  lat             Float
+  lng             Float
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  resolvedById    String?
+  resolvedBy      Volunteer? @relation(fields: [resolvedById], references: [id])
+  
+  impactLogs      ImpactLog[]
+}
+
+model Volunteer {
+  id              String   @id @default(uuid())
+  name            String
+  phone           String
+  skills          String   // Commas separated
+  neighborhood    String
+  capacity        Int      @default(5) // tasks per week
+  createdAt       DateTime @default(now())
+  
+  assignments     Assignment[]
+  resolvedNeeds   Need[]
+}
+
+model Zone {
+  id              String   @id @default(uuid())
+  name            String
+  lat             Float
+  lng             Float
+  deadZone        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  
+  needs           Need[]
+  cascades        Cascade[]
+}
+
+model Cascade {
+  id              String   @id @default(uuid())
+  title           String   // e.g. "Food shortage -> Medical surge"
+  triggerType     String   // Triggering need type
+  outcomeType     String   // Predicted outcome type
+  zoneId          String
+  zone            Zone     @relation(fields: [zoneId], references: [id])
+  confidenceScore Int      // 0-100
+  daysToImpact    Int
+  status          String   @default("active") // active, prevented
+  createdAt       DateTime @default(now())
+}
+
+model NGO {
+  id              String   @id @default(uuid())
+  name            String
+  email           String   @unique
+  passwordHash    String
+  createdAt       DateTime @default(now())
+  
+  // Note: for complex cross-org checking, NGOs might have assigned areas or needs
+}
+
+model Assignment {
+  id              String   @id @default(uuid())
+  volunteerId     String
+  volunteer       Volunteer @relation(fields: [volunteerId], references: [id])
+  status          String   @default("pending") // pending, accepted, completed, skipped
+  createdAt       DateTime @default(now())
+}
+
+model ImpactLog {
+  id              String   @id @default(uuid())
+  needId          String
+  need            Need     @relation(fields: [needId], references: [id])
+  message         String
+  createdAt       DateTime @default(now())
+}
